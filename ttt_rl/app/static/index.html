@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tic-Tac-Toe vs AI</title>
+<style>
+  :root {
+    --paper: #f3f1e7;
+    --grid: #cfd9e6;
+    --ink: #1f2b47;
+    --x: #c8372d;
+    --o: #1f4fa3;
+    --muted: #6b7690;
+    --win: #ffe58a;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #151b2b;
+      --grid: #232c44;
+      --ink: #e8ecf5;
+      --x: #ff7a6b;
+      --o: #7fa8ff;
+      --muted: #8d98b5;
+      --win: #4a4220;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; margin: 0; }
+  body {
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 28px 28px;
+    color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: flex;
+    padding: 16px;
+  }
+  .wrap { margin: auto; display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; align-items: flex-start; width: 100%; }
+  main, aside {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+    padding: 28px 28px 24px;
+    width: min(100%, 420px);
+    box-shadow: 6px 6px 0 var(--ink);
+  }
+  aside h2 { font-size: 1.2rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  aside h3 { font-size: .95rem; margin: 18px 0 6px; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; font-weight: 600; }
+  label small { font-weight: 400; color: var(--muted); }
+  input, select {
+    font: inherit; padding: 7px 8px; color: var(--ink); background: var(--paper);
+    border: 2px solid var(--ink); border-radius: 4px; width: 100%;
+  }
+  input:focus-visible, select:focus-visible { outline: 3px solid var(--o); outline-offset: 1px; }
+  .full { grid-column: 1 / -1; }
+  details.adv { grid-column: 1 / -1; }
+  details.adv summary { cursor: pointer; font-size: .85rem; font-weight: 600; margin-bottom: 10px; }
+  details.adv .inner { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .bar { height: 8px; border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; width: 0; background: var(--o); transition: width .2s; }
+  .err { color: var(--x); font-size: .9rem; margin-top: 8px; min-height: 1.2em; }
+  .note { font-size: .85rem; color: var(--muted); margin: 6px 0 0; }
+  .stat { margin-top: 10px; }
+  .stat .title { font-size: .85rem; font-weight: 600; }
+  .stack { display: flex; height: 14px; border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; margin: 5px 0; }
+  .stack .w { background: var(--o); } .stack .d { background: var(--grid); } .stack .l { background: var(--x); }
+  .stack .t { background: repeating-linear-gradient(45deg, var(--muted) 0 3px, transparent 3px 6px); }
+  .stat dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 8px; margin: 0; font-size: .85rem; }
+  .stat dt { color: var(--muted); } .stat dd { margin: 0; font-weight: 600; }
+  .hidden { display: none; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .sub { margin: 0 0 20px; color: var(--muted); font-size: .95rem; }
+  .score { display: flex; justify-content: space-between; margin-bottom: 14px; font-size: .95rem; }
+  .score b { font-size: 1.3rem; display: block; }
+  .score .o b { color: var(--o); } .score .x b { color: var(--x); }
+  .score div:nth-child(2) { text-align: center; }
+  .score div:last-child { text-align: right; }
+
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; aspect-ratio: 1; }
+  .cell {
+    background: transparent; border: 0; cursor: pointer;
+    font: 700 clamp(2.6rem, 14vw, 4rem)/1 "Segoe UI", system-ui, sans-serif;
+    border-right: 3px solid var(--ink); border-bottom: 3px solid var(--ink);
+    color: var(--ink);
+  }
+  .cell:nth-child(3n) { border-right: 0; }
+  .cell:nth-child(n+7) { border-bottom: 0; }
+  .cell:focus-visible { outline: 3px solid var(--o); outline-offset: -3px; }
+  .cell:disabled { cursor: default; }
+  .cell:not(:disabled):hover { background: color-mix(in srgb, var(--grid) 60%, transparent); }
+  .cell.X { color: var(--x); } .cell.O { color: var(--o); }
+  .cell.win { background: var(--win); }
+  .cell.pop { animation: pop .18s ease-out; }
+  @keyframes pop { from { transform: scale(.6); opacity: .3; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .cell.pop { animation: none; } }
+
+  .status { min-height: 1.6em; margin: 18px 0 12px; font-weight: 600; text-align: center; }
+  .controls { display: flex; gap: 10px; }
+  button.btn {
+    flex: 1; padding: 10px 12px; font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--ink); color: var(--paper); border: 2px solid var(--ink); border-radius: 4px;
+  }
+  button.btn.alt { background: transparent; color: var(--ink); }
+  button.btn:focus-visible { outline: 3px solid var(--o); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<main>
+  <h1>Tic-Tac-Toe vs Q-learning AI</h1>
+  <p class="sub">You are O. The AI is X.</p>
+
+  <div class="score">
+    <div class="o"><b id="sHuman">0</b>You</div>
+    <div><b id="sDraw">0</b>Draws</div>
+    <div class="x"><b id="sAI">0</b>AI</div>
+  </div>
+
+  <div class="board" id="board" role="grid" aria-label="Tic-tac-toe board"></div>
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="controls">
+    <button class="btn" id="newYou">New game (I go first)</button>
+    <button class="btn alt" id="newAI">New game (AI first)</button>
+  </div>
+</main>
+
+<aside>
+  <h2>Train the AI</h2>
+  <p class="note">The AI is trained with the defaults when the app starts. Change the settings and retrain to see how it affects the results.</p>
+
+  <form id="trainForm">
+    <label>Learning rate (alpha)
+      <input type="number" id="alpha" step="any" min="0.0001" max="1" required>
+    </label>
+    <label>Discount (gamma)
+      <input type="number" id="gamma" step="any" min="0" max="1" required>
+    </label>
+    <label>Exploration (epsilon)
+      <input type="number" id="epsilon" step="any" min="0" max="1" required>
+    </label>
+    <label>Training opponent
+      <select id="opponent">
+        <option value="mixed">Mixed</option>
+        <option value="random">Random</option>
+        <option value="perfect">Perfect</option>
+      </select>
+    </label>
+    <label id="mixLabel">Random share (mixed)
+      <input type="number" id="random_prob" step="any" min="0" max="1" required>
+      <small>0.6 = 60% random, 40% perfect</small>
+    </label>
+
+    <details class="adv">
+      <summary>More settings</summary>
+      <div class="inner">
+        <label>Epsilon decay
+          <input type="number" id="epsilon_decay" step="any" min="0.0001" max="1" required>
+        </label>
+        <label>Minimum epsilon
+          <input type="number" id="epsilon_min" step="any" min="0" max="1" required>
+        </label>
+        <label>Episodes
+          <input type="number" id="episodes" step="1" min="100" max="300000" required>
+        </label>
+      </div>
+    </details>
+
+    <button class="btn full" id="trainBtn" type="submit">Retrain</button>
+  </form>
+  <div class="bar" id="bar" aria-hidden="true"><div id="barFill"></div></div>
+  <div class="err" id="err" role="alert"></div>
+
+  <h3 id="resultsTitle">Results</h3>
+  <p class="note" id="resultsNote"></p>
+  <div id="stats"></div>
+</aside>
+</div>
+
+<script>
+const SYMBOL = { 0: "", 1: "X", 2: "O" };
+const boardEl = document.getElementById("board");
+const statusEl = document.getElementById("status");
+const score = { human: 0, draw: 0, ai: 0 };
+let gameId = null, busy = false, lastPlaced = null;
+
+const cells = [...Array(9)].map((_, i) => {
+  const b = document.createElement("button");
+  b.className = "cell"; b.setAttribute("aria-label", "Square " + (i + 1));
+  b.addEventListener("click", () => play(i));
+  boardEl.appendChild(b);
+  return b;
+});
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Request failed");
+  return data;
+}
+
+function render(s) {
+  gameId = s.game_id;
+  const over = s.status !== "playing";
+  s.board.forEach((v, i) => {
+    const c = cells[i];
+    c.textContent = SYMBOL[v];
+    c.className = "cell" + (v ? " " + SYMBOL[v] : "");
+    if (s.line && s.line.includes(i)) c.classList.add("win");
+    if (i === lastPlaced || i === s.ai_move) { if (v) c.classList.add("pop"); }
+    c.disabled = over || v !== 0;
+  });
+  const msg = {
+    playing: "Your move.",
+    human_win: "You win!",
+    ai_win: "The AI wins.",
+    draw: "It's a draw.",
+  };
+  statusEl.textContent = msg[s.status];
+}
+
+function tally(s) {
+  if (s.status === "human_win") score.human++;
+  else if (s.status === "ai_win") score.ai++;
+  else if (s.status === "draw") score.draw++;
+  else return;
+  document.getElementById("sHuman").textContent = score.human;
+  document.getElementById("sAI").textContent = score.ai;
+  document.getElementById("sDraw").textContent = score.draw;
+}
+
+async function newGame(humanFirst) {
+  busy = true; lastPlaced = null;
+  try { render(await api("/api/new", { human_first: humanFirst })); }
+  catch (e) { statusEl.textContent = e.message; }
+  busy = false;
+}
+
+async function play(i) {
+  if (busy || !gameId) return;
+  busy = true; lastPlaced = i;
+  try {
+    const s = await api("/api/move", { game_id: gameId, cell: i });
+    render(s); tally(s);
+  } catch (e) { statusEl.textContent = e.message; }
+  busy = false;
+}
+
+document.getElementById("newYou").onclick = () => newGame(true);
+document.getElementById("newAI").onclick = () => newGame(false);
+
+// ---------------- training panel
+const FIELDS = ["alpha", "gamma", "epsilon", "epsilon_decay", "epsilon_min", "episodes", "random_prob"];
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString();
+const pct = (n, total) => (100 * n / total).toFixed(1) + "%";
+let wasTraining = false, formFilled = false, pollTimer = null;
+
+function fillForm(p) {
+  FIELDS.forEach(f => $(f).value = p[f]);
+  $("opponent").value = p.opponent;
+  syncMix();
+}
+function syncMix() { $("mixLabel").classList.toggle("hidden", $("opponent").value !== "mixed"); }
+$("opponent").addEventListener("change", syncMix);
+
+function statBlock(name, st) {
+  const t = st.games;
+  return `<div class="stat">
+    <div class="title">Against ${name} opponent (${fmt(t)} games)</div>
+    <div class="stack" role="img" aria-label="${st.wins} wins, ${st.draws} draws, ${st.losses} losses, ${st.truncated} truncated">
+      <div class="w" style="width:${100*st.wins/t}%"></div>
+      <div class="d" style="width:${100*st.draws/t}%"></div>
+      <div class="l" style="width:${100*st.losses/t}%"></div>
+      <div class="t" style="width:${100*st.truncated/t}%"></div>
+    </div>
+    <dl>
+      <div><dt>Wins</dt><dd>${fmt(st.wins)} (${pct(st.wins, t)})</dd></div>
+      <div><dt>Draws</dt><dd>${fmt(st.draws)} (${pct(st.draws, t)})</dd></div>
+      <div><dt>Losses</dt><dd>${fmt(st.losses)} (${pct(st.losses, t)})</dd></div>
+      <div><dt>Truncated</dt><dd>${fmt(st.truncated)} (${pct(st.truncated, t)})</dd></div>
+      <div><dt>Illegal moves</dt><dd>${fmt(st.illegal)}</dd></div>
+    </dl></div>`;
+}
+
+function renderModel(m) {
+  const training = m.status === "training";
+  if (!formFilled) { fillForm(m.params); formFilled = true; }
+  $("trainBtn").disabled = training;
+  $("trainBtn").textContent = training ? "Training… " + Math.round(m.progress * 100) + "%" : "Retrain";
+  $("barFill").style.width = (training ? m.progress * 100 : 0) + "%";
+  cells.forEach(c => { if (training) c.disabled = true; });
+  $("newYou").disabled = $("newAI").disabled = training;
+
+  if (m.error) $("err").textContent = "Training failed: " + m.error;
+
+  if (m.stats) {
+    const p = m.params;
+    const opp = p.opponent === "mixed" ? `mixed (${Math.round(p.random_prob * 100)}% random)` : p.opponent;
+    $("resultsNote").textContent =
+      `Current model: ${fmt(p.episodes)} episodes against a ${opp} opponent, trained in ${m.seconds} s. ` +
+      `Stats use the model's raw best move with no exploration, like your script, so it can pick occupied squares (illegal moves) and get stuck until the game is truncated. When you play, occupied squares are skipped.`;
+    $("stats").innerHTML = statBlock("a random", m.stats.random) + statBlock("a perfect", m.stats.perfect);
+  }
+
+  if (wasTraining && !training && !m.error) newGame(true);   // fresh game with the new model
+  wasTraining = training;
+  return training;
+}
+
+async function poll() {
+  clearTimeout(pollTimer);
+  try {
+    const m = await (await fetch("/api/model")).json();
+    if (renderModel(m)) pollTimer = setTimeout(poll, 300);
+  } catch (e) { $("err").textContent = "Lost connection to the server."; }
+}
+
+function errText(detail) {
+  return Array.isArray(detail) ? detail.map(d => d.loc.slice(-1) + ": " + d.msg).join("; ") : detail;
+}
+
+$("trainForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  $("err").textContent = "";
+  const body = { opponent: $("opponent").value };
+  FIELDS.forEach(f => body[f] = Number($(f).value));
+  const res = await fetch("/api/train", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!res.ok) { $("err").textContent = errText((await res.json()).detail); return; }
+  wasTraining = true;
+  poll();
+});
+
+poll();
+newGame(true);
+</script>
+</body>
+</html>
